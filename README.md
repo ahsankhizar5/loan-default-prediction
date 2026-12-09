@@ -1,103 +1,47 @@
-# Loan Default Prediction
+# Loan Default Prediction (Lending Club Credit Risk Audit)
 
-A machine learning project to predict the likelihood of a loan applicant defaulting, using financial data from the Lending Club dataset. Designed to assist financial institutions in identifying high-risk borrowers and reducing defaults through accurate classification.
+**Interactive Underwriting & Leakage Audit Lab:** [ahsankhizar5.github.io/loan-default-prediction](https://ahsankhizar5.github.io/loan-default-prediction/)
 
-📄 Includes a detailed **Report.pdf** and **ProjectVideo.mp4** for presentation or submission.
+![Credit Underwriting Ledger Broadsheet Lab](docs/broadsheet-hero.png)
 
-**📦 Repository:** [https://github.com/ahsankhizar5/loan-default-prediction.git](https://github.com/ahsankhizar5/loan-default-prediction.git)
+My original university notebook ([Code.ipynb](Code.ipynb)) trained **LightGBM + SMOTE** across `654,710` Lending Club loans and reported `99.83% F1` (`0.9999` precision, `0.9967` recall on `130,942` test rows). When I audited my own notebook later, I realized a score that high in consumer credit risk isn't model skill; it's textbook target leakage. Rather than deleting the original submission, I've kept [Code.ipynb](Code.ipynb), [Report.pdf](Report.pdf), and [VideoPresentation.mp4](VideoPresentation.mp4) intact and built a strict origination-time pipeline in [credit_pipeline.py](credit_pipeline.py) backed by automated `pytest` leakage checks.
 
----
+## What Went Wrong in `Code.ipynb` (and How `credit_pipeline.py` Fixes It)
 
-## ✨ Features
+| Issue Found in `Code.ipynb` | Why It Inflated Metrics | Fix in `credit_pipeline.py` |
+| :--- | :--- | :--- |
+| **Post-origination payment columns** | Keeping 124 columns left `total_pymnt`, `out_prncp`, `recoveries`, and `last_pymnt_amnt` in `X`, which you don't know when approving a loan. | `select_origination_features()` enforces a 19-column application-time allowlist and explicitly blocks 26 hindsight columns. |
+| **Active loans labeled as defaults** | Mapping `0 if x == 'Fully Paid' else 1` threw active `Current` loans into class `1` (83.1% positive rate). | `filter_resolved_loans()` drops `Current` loans and scores strictly `Fully Paid` vs `Charged Off / Default`. |
+| **Pre-split imputation & encoding** | Median/mode imputation and a single reused `LabelEncoder` were fit on the full dataframe before splitting. | `build_underwriting_pipeline()` wraps `SimpleImputer`, `OrdinalEncoder(unknown_value=-1)`, and `SMOTE` strictly inside `imblearn.Pipeline` on training folds only. |
 
-* 🧹 Data preprocessing and feature engineering
-* 🧮 Handling class imbalance using SMOTE
-* 🤖 Classification models: LightGBM and SVM
-* 📈 Evaluation metrics: Precision, Recall, F1 Score
-* 📊 Performance report and recommendations for lenders
-* 📄 Academic Report & Video Presentation included
+## Run Locally & Verify All 6 Leakage Tests
 
----
-
-## 🚀 Getting Started
-
-### 1. **Clone the Repository**
+You don't need the 1 GB Lending Club CSV just to run the automated test suite; `tests/test_credit_pipeline.py` tests every leakage guard and the fold-isolated pipeline headlessly:
 
 ```bash
 git clone https://github.com/ahsankhizar5/loan-default-prediction.git
 cd loan-default-prediction
-````
-
-### 2. **Install Requirements**
-
-```bash
-pip install pandas numpy matplotlib seaborn scikit-learn lightgbm imbalanced-learn
+pip install -r requirements.txt
+pytest -v
 ```
 
-> ✅ Python 3.x required.
+If you're training on the full Lending Club `loan.csv` file locally, import `evaluate_origination_model(df)` from `credit_pipeline.py` or open [Code.ipynb](Code.ipynb) to inspect the original academic run.
 
-### 3. **Run the Notebook**
+## Repository Structure
 
-Open the `Code.ipynb` file in Jupyter Notebook or VS Code and run all cells to reproduce the results.
-
----
-
-## 🛠️ Tech Stack
-
-* **Python**
-* **Pandas**, **NumPy** – Data processing
-* **Scikit-learn** – Model training and evaluation
-* **LightGBM** – Gradient boosting classifier
-* **SMOTE** – Class imbalance correction
-* **Imbalanced-learn** – Synthetic oversampling
-
----
-
-## 📁 Folder Structure
-
-```
-├── Code.ipynb
-├── Report.pdf
-└── ProjectVideo.mp4
+```text
+loan-default-prediction/
+├── credit_pipeline.py             # Strict origination-only imblearn + LightGBM pipeline
+├── tests/test_credit_pipeline.py  # 6 pytest leakage and pipeline verification tests
+├── docs/index.html                # Interactive Broadsheet Underwriting & Leakage Audit lab
+├── Code.ipynb                     # Original 30-cell academic LightGBM + SMOTE notebook
+├── Report.pdf                     # Academic project report
+├── VideoPresentation.mp4          # Recorded project walkthrough
+└── requirements.txt               # Python dependencies
 ```
 
----
+## License & Author
 
-## 🤝 Want to Contribute?
+Released under the MIT License. You're free to adapt `credit_pipeline.py` and its origination allowlist for your own tabular credit-risk benchmarks.
 
-1. **Fork the repo**
-
-2. **Create a branch**
-
-   ```bash
-   git checkout -b feature/your-feature
-   ```
-
-3. **Commit your changes**
-
-   ```bash
-   git add .
-   git commit -m "Add your feature"
-   ```
-
-4. **Push and submit a PR**
-
-   ```bash
-   git push origin feature/your-feature
-   ```
-
----
-
-## 📄 License
-
-MIT License — free to use, modify, and distribute.
-
----
-
-## 🌟 Give a Star
-
-If this project helped you, inspired you, or saved you time — consider giving it a **⭐ on GitHub**!
-
----
-
-> 🧠 *"Accurate predictions reduce risk — and power better lending decisions."*
+Built by **Ahsan Khizar** | [Portfolio (ahsankhizar.me)](https://ahsankhizar.me) | [LinkedIn](https://www.linkedin.com/in/ahsankhizar5/) | [GitHub](https://github.com/ahsankhizar5)

@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Underwriting Ledger | Lending Club Leakage Audit &amp; ML Pipeline</title>
+  <meta name="description" content="Interactive Lending Club credit underwriting simulator and data-leakage audit by Ahsan Khizar. Contrasts a 99.83% F1 leaked academic notebook against a strict origination-time ML pipeline." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F2A24'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23D97706'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #FCF8F2;
+      --surface: #FFFFFF;
+      --surface-warm: #F5EFE4;
+      --border: #E5DAC8;
+      --ink: #0F2A24;
+      --ink-muted: #4A5E58;
+      --forest: #0F2A24;
+      --amber: #92400E;
+      --amber-bg: #FEF3C7;
+      --crimson: #991B1B;
+      --crimson-bg: #FEF2F2;
+      --emerald: #065F46;
+      --emerald-bg: #ECFDF5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      overflow-x: clip;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    .serif { font-family: 'Newsreader', Georgia, serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(252, 248, 242, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .brand-seal {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--forest);
+    }
+    .nav-links {
+      display: flex;
+      gap: 28px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+    .nav-links a { transition: color 0.16s ease; }
+    .nav-links a:hover { color: var(--ink); }
+    .btn-forest {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: none;
+      background: var(--forest);
+      color: #FCF8F2;
+      font-size: 13px;
+      font-weight: 600;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+    .btn-forest:hover { transform: translateY(-1px); opacity: 0.92; }
+    .btn-paper {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: 1px solid #D5C8B4;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .btn-paper:hover { border-color: var(--forest); transform: translateY(-1px); }
+
+    /* Hero */
+    .hero { padding: 52px 0 84px; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 0.98fr 1.02fr;
+      gap: 44px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: var(--surface-warm);
+      border: 1px solid #DECAA8;
+      color: var(--amber);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+    .hero h1 {
+      margin-top: 18px;
+      font-size: clamp(36px, 4.5vw, 56px);
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      font-weight: 500;
+    }
+    .hero-sub {
+      margin-top: 16px;
+      font-size: 15px;
+      color: var(--ink-muted);
+      max-width: 540px;
+    }
+    .hero-actions {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .hero-metrics {
+      margin-top: 34px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .hero-metrics strong {
+      display: block;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 25px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+    .hero-metrics span { font-size: 12px; color: var(--ink-muted); }
+
+    /* Live Underwriting Scorecard */
+    .scorecard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 24px;
+      box-shadow: 0 24px 58px -30px rgba(15, 42, 36, 0.2);
+    }
+    .sc-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #EFE7DA;
+    }
+    .sc-kicker { font-size: 11px; font-weight: 600; color: var(--amber); letter-spacing: 0.05em; }
+    .decision-stamp {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .stamp-approve { background: var(--emerald-bg); color: var(--emerald); }
+    .stamp-review { background: var(--amber-bg); color: var(--amber); }
+    .stamp-decline { background: var(--crimson-bg); color: var(--crimson); }
+
+    .pd-panel {
+      margin-top: 16px;
+      background: var(--bg);
+      border: 1px solid #EAE0D0;
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .pd-value {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 46px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .pd-meta { text-align: right; font-size: 12px; }
+    .pd-meta div + div { margin-top: 4px; }
+
+    .grade-row {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .grade-btn {
+      padding: 7px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink-muted);
+      font-size: 11px;
+      font-weight: 700;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .grade-btn.active {
+      background: var(--forest);
+      color: #FCF8F2;
+      border-color: var(--forest);
+    }
+
+    .term-row {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .term-btn {
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink-muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .term-btn.active {
+      background: var(--surface-warm);
+      border-color: var(--forest);
+      color: var(--ink);
+    }
+
+    .sliders {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .sl-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .sl-item strong { color: var(--ink); }
+    .sl-item input[type="range"] {
+      width: 100%;
+      accent-color: var(--forest);
+      cursor: pointer;
+    }
+
+    .guard-banner {
+      margin-top: 14px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--crimson-bg);
+      border: 1px solid #FECACA;
+      font-size: 12px;
+      color: var(--crimson);
+    }
+
+    /* Sections */
+    .section {
+      padding: 80px 0;
+      border-top: 1px solid var(--border);
+    }
+    .section-white { background: #FFFFFF; }
+    .section-head { max-width: 680px; }
+    .section-head h2 {
+      margin-top: 10px;
+      font-size: clamp(28px, 3.6vw, 40px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      font-weight: 500;
+    }
+    .section-head p { margin-top: 12px; font-size: 15px; color: var(--ink-muted); }
+
+    .audit-compare {
+      margin-top: 38px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .audit-box {
+      border-radius: 22px;
+      padding: 26px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .audit-box.clean {
+      background: #FFFFFF;
+      border-color: var(--forest);
+      box-shadow: 0 18px 42px -28px rgba(15, 42, 36, 0.25);
+    }
+    .audit-box h3 { margin-top: 10px; font-size: 22px; font-weight: 600; }
+    .audit-list {
+      list-style: none;
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+    .audit-list li { display: flex; gap: 8px; align-items: flex-start; }
+
+    /* Feature Gate Inspector */
+    .gate-tabs {
+      margin-top: 30px;
+      display: inline-flex;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .gate-tab {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .gate-tab.active {
+      background: var(--forest);
+      color: #FCF8F2;
+    }
+    .chip-cloud {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .col-chip {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+    }
+    .col-chip.safe { border-color: #A7F3D0; background: var(--emerald-bg); color: var(--emerald); }
+    .col-chip.blocked { border-color: #FECACA; background: var(--crimson-bg); color: var(--crimson); }
+
+    /* Setup */
+    .setup-grid {
+      margin-top: 36px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .terminal {
+      background: #0F2A24;
+      color: #FCF8F2;
+      border-radius: 22px;
+      padding: 24px;
+    }
+    .term-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(252, 248, 242, 0.16);
+      font-size: 12px;
+      color: #FDE68A;
+    }
+    .copy-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(252, 248, 242, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FCF8F2;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    pre.term-body {
+      margin-top: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .artifacts-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px;
+    }
+    .artifacts-card h3 { font-size: 20px; font-weight: 600; }
+    .artifacts-card p { margin-top: 8px; font-size: 13px; color: var(--ink-muted); }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      padding: 54px 0 38px;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: 28px;
+    }
+    .footer-col h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+    .footer-col a:hover { color: var(--forest); }
+    .footer-bottom {
+      margin-top: 38px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 1024px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .audit-compare { grid-template-columns: 1fr; }
+      .setup-grid { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .brand { font-size: 16px; white-space: nowrap; }
+      .header-inner .btn-forest { white-space: nowrap; padding: 9px 14px; font-size: 12px; }
+      .footer-grid { grid-template-columns: 1fr; }
+      .hero { padding: 34px 0 60px; }
+      .hero-metrics strong { font-size: 20px; }
+      .pd-meta { text-align: left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#simulator" class="brand">
+        <span class="brand-seal"></span>
+        <span>Credit Underwriting Ledger</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#simulator">Underwriting Lab</a>
+        <a href="#audit">Leakage Audit</a>
+        <a href="#pipeline">Feature Gate</a>
+        <a href="#setup">Run &amp; Pytest</a>
+      </nav>
+      <a
+        href="https://github.com/ahsankhizar5/loan-default-prediction"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-forest"
+      >
+        View GitHub
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section id="simulator" class="hero">
+      <div class="container hero-grid">
+        <div class="reveal">
+          <span class="eyebrow mono">LENDING CLUB ML &middot; ORIGINATION-ONLY AUDIT</span>
+          <h1 class="serif">
+            Credit underwriting built for origination time, <em>not hindsight.</em>
+          </h1>
+          <p class="hero-sub">
+            My original Lending Club notebook hit 99.83% F1 across 130,942 test loans because post-origination payment columns and active loans leaked the target. I kept the academic baseline intact and built a pytest-verified origination-only pipeline in <code>credit_pipeline.py</code>.
+          </p>
+          <div class="hero-actions">
+            <a href="#audit" class="btn-forest">Inspect Leakage Audit &rarr;</a>
+            <a
+              href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/Report.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-paper"
+            >
+              Read Report.pdf
+            </a>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <strong>654,710</strong>
+              <span>Lending Club Rows</span>
+            </div>
+            <div>
+              <strong style="color:#991B1B;">3 Leaks</strong>
+              <span>Audited &amp; Fixed</span>
+            </div>
+            <div>
+              <strong style="color:#065F46;">6 Pytest</strong>
+              <span>Leakage Guards</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="scorecard reveal" aria-label="Interactive Origination Underwriting Simulator">
+          <div class="sc-head">
+            <span class="sc-kicker mono">LIVE ORIGINATION SCORECARD</span>
+            <span id="decision-stamp" class="decision-stamp stamp-review mono">MANUAL REVIEW</span>
+          </div>
+
+          <div class="pd-panel">
+            <div>
+              <div style="font-size:12px;color:#4A5E58;">Estimated Default Probability</div>
+              <div id="pd-display" class="pd-value" style="color:#92400E;">16.4%</div>
+            </div>
+            <div class="pd-meta mono">
+              <div id="loan-summary" style="font-weight:600;color:#0F2A24;">Principal: $18,000</div>
+              <div id="loss-summary" style="color:#991B1B;">Expected Loss: $2,362</div>
+              <div id="yield-summary" style="color:#065F46;">1Y Interest: $2,664</div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;font-size:11px;color:#4A5E58;" class="mono">Lending Club Credit Grade</div>
+          <div class="grade-row mono" role="group" aria-label="Credit grade">
+            <button type="button" class="grade-btn" data-grade="A">A</button>
+            <button type="button" class="grade-btn" data-grade="B">B</button>
+            <button type="button" class="grade-btn active" data-grade="C">C</button>
+            <button type="button" class="grade-btn" data-grade="D">D</button>
+            <button type="button" class="grade-btn" data-grade="E">E</button>
+            <button type="button" class="grade-btn" data-grade="F">F</button>
+            <button type="button" class="grade-btn" data-grade="G">G</button>
+          </div>
+
+          <div class="term-row mono" role="group" aria-label="Loan term">
+            <button type="button" class="term-btn active" data-term="36">36 Months</button>
+            <button type="button" class="term-btn" data-term="60">60 Months</button>
+          </div>
+
+          <div class="sliders mono">
+            <div class="sl-item">
+              <label for="sl-amount"><span>Loan Principal</span><strong id="val-amount">$18,000</strong></label>
+              <input id="sl-amount" type="range" min="2000" max="40000" step="1000" value="18000" />
+            </div>
+            <div class="sl-item">
+              <label for="sl-apr"><span>Interest Rate (APR)</span><strong id="val-apr">14.8%</strong></label>
+              <input id="sl-apr" type="range" min="6" max="28" step="0.2" value="14.8" />
+            </div>
+            <div class="sl-item">
+              <label for="sl-dti"><span>Debt-to-Income (DTI)</span><strong id="val-dti">24.5%</strong></label>
+              <input id="sl-dti" type="range" min="0" max="45" step="0.5" value="24.5" />
+            </div>
+            <div class="sl-item">
+              <label for="sl-inc"><span>Annual Income</span><strong id="val-inc">$68,000</strong></label>
+              <input id="sl-inc" type="range" min="25000" max="220000" step="2000" value="68000" />
+            </div>
+            <div class="sl-item">
+              <label for="sl-util"><span>Revolving Utilization</span><strong id="val-util">64%</strong></label>
+              <input id="sl-util" type="range" min="0" max="100" step="1" value="64" />
+            </div>
+          </div>
+
+          <div class="guard-banner">
+            <strong>Leakage Guard Active:</strong> Uses origination-time inputs only. Excludes <code>total_pymnt</code>, <code>out_prncp</code>, <code>recoveries</code>, and active <code>Current</code> loans.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="audit" class="section section-white">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow mono">HONEST MODEL AUDIT</span>
+          <h2 class="serif">Why a 99.83% F1 score fails in real credit risk.</h2>
+          <p>
+            In consumer lending, near-perfect F1 almost always signals target leakage rather than model skill. Keeping both the original academic notebook and the audited pipeline side by side shows exactly what went wrong and how to fix it.
+          </p>
+        </div>
+
+        <div class="audit-compare">
+          <article class="audit-box reveal">
+            <span class="decision-stamp stamp-decline mono">ORIGINAL NOTEBOOK (Code.ipynb)</span>
+            <h3 class="serif">99.83% F1 on 130,942 Test Rows</h3>
+            <ul class="audit-list">
+              <li><strong style="color:#991B1B;">1.</strong><span><strong>Post-origination leakage:</strong> Kept 124 columns including <code>total_pymnt</code>, <code>out_prncp</code>, <code>recoveries</code>, and <code>last_pymnt_amnt</code> that aren't available when approving a borrower.</span></li>
+              <li><strong style="color:#991B1B;">2.</strong><span><strong>Inflated target:</strong> Mapped <code>0 if 'Fully Paid' else 1</code>, grouping active <code>Current</code> loans as defaults (83.1% positive class).</span></li>
+              <li><strong style="color:#991B1B;">3.</strong><span><strong>Pre-split transforms:</strong> Fit median/mode imputation and a reused <code>LabelEncoder</code> across all 654,710 rows before splitting.</span></li>
+            </ul>
+          </article>
+
+          <article class="audit-box clean reveal">
+            <span class="decision-stamp stamp-approve mono">AUDITED PIPELINE (credit_pipeline.py)</span>
+            <h3 class="serif">Origination-Only Underwriting</h3>
+            <ul class="audit-list">
+              <li><strong style="color:#065F46;">1.</strong><span><strong>Strict feature allowlist:</strong> <code>select_origination_features()</code> enforces 19 application-time fields and explicitly rejects 26 hindsight columns.</span></li>
+              <li><strong style="color:#065F46;">2.</strong><span><strong>Resolved outcomes only:</strong> <code>filter_resolved_loans()</code> drops active <code>Current</code> loans and scores strictly <code>Fully Paid</code> vs <code>Charged Off / Default</code>.</span></li>
+              <li><strong style="color:#065F46;">3.</strong><span><strong>Fold-isolated imblearn Pipeline:</strong> Fits <code>SimpleImputer</code>, <code>OrdinalEncoder(unknown_value=-1)</code>, and <code>SMOTE</code> strictly on <code>X_train</code> only.</span></li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow mono">CREDIT_PIPELINE.PY FEATURE GATE</span>
+          <h2 class="serif">Inspect allowed origination columns vs blocked hindsight columns.</h2>
+          <p>
+            Toggle between the strict origination allowlist and the explicitly blocked post-origination payment columns enforced by <code>tests/test_credit_pipeline.py</code>.
+          </p>
+        </div>
+
+        <div class="gate-tabs mono" role="tablist" aria-label="Feature gate lists">
+          <button type="button" class="gate-tab active" data-gate="safe">Allowed Origination (19)</button>
+          <button type="button" class="gate-tab" data-gate="blocked">Blocked Leakage Columns (26)</button>
+        </div>
+        <div id="chip-cloud" class="chip-cloud mono"></div>
+      </div>
+    </section>
+
+    <section id="setup" class="section section-white">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow mono">LOCAL REPRODUCIBILITY &amp; DOCS</span>
+          <h2 class="serif">Run all 6 leakage-guard tests or inspect the academic files.</h2>
+          <p>
+            Every automated assertion runs headlessly without needing the 1 GB Lending Club CSV, while the full original report and video presentation remain bundled in the repository.
+          </p>
+        </div>
+
+        <div class="setup-grid">
+          <div class="terminal reveal">
+            <div class="term-top mono">
+              <span>Python 3 &middot; scikit-learn + imblearn + pytest</span>
+              <button type="button" id="copy-cli" class="copy-btn">Copy</button>
+            </div>
+            <pre id="cli-text" class="term-body">git clone https://github.com/ahsankhizar5/loan-default-prediction.git
+cd loan-default-prediction
+pip install -r requirements.txt
+pytest -v</pre>
+          </div>
+
+          <div class="artifacts-card reveal">
+            <h3 class="serif">Academic Artifacts &amp; Verified Suite</h3>
+            <p>
+              Both the refactored engineering pipeline and the original university submission files stay transparently accessible in the repo root.
+            </p>
+            <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;">
+              <a
+                href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/Report.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-forest"
+              >
+                Open Report.pdf
+              </a>
+              <a
+                href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/VideoPresentation.mp4"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-paper"
+              >
+                VideoPresentation.mp4
+              </a>
+              <a
+                href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/Code.ipynb"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-paper"
+              >
+                Code.ipynb
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#simulator" class="brand">
+            <span class="brand-seal"></span>
+            <span>Credit Underwriting Ledger</span>
+          </a>
+          <p style="margin-top:12px;font-size:13px;color:#4A5E58;max-width:300px;">
+            Lending Club loan default prediction case study pairing an honest data-leakage audit with a strict origination-time ML pipeline and pytest suite.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Sections</h4>
+          <ul>
+            <li><a href="#simulator">Underwriting Lab</a></li>
+            <li><a href="#audit">Leakage Audit</a></li>
+            <li><a href="#pipeline">Feature Gate</a></li>
+            <li><a href="#setup">Run &amp; Pytest</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Repository</h4>
+          <ul>
+            <li><a href="https://github.com/ahsankhizar5/loan-default-prediction" target="_blank" rel="noopener noreferrer">GitHub Source</a></li>
+            <li><a href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/Code.ipynb" target="_blank" rel="noopener noreferrer">Code.ipynb</a></li>
+            <li><a href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/Report.pdf" target="_blank" rel="noopener noreferrer">Report.pdf</a></li>
+            <li><a href="https://github.com/ahsankhizar5/loan-default-prediction/blob/main/VideoPresentation.mp4" target="_blank" rel="noopener noreferrer">VideoPresentation.mp4</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Builder</h4>
+          <ul>
+            <li><a href="https://ahsankhizar.me" target="_blank" rel="noopener noreferrer">ahsankhizar.me</a></li>
+            <li><a href="https://www.linkedin.com/in/ahsankhizar5/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+            <li><a href="https://github.com/ahsankhizar5" target="_blank" rel="noopener noreferrer">GitHub Profile</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Built by Ahsan Khizar. MIT Licensed Open Source.</span>
+        <span class="mono">Lending Club &middot; LightGBM + SMOTE &middot; Pytest Leakage Guards</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const GRADE_RISK = { A: -0.75, B: -0.35, C: 0.05, D: 0.45, E: 0.85, F: 1.2, G: 1.55 };
+    const SAFE_COLS = [
+      'loan_amnt', 'int_rate', 'installment', 'annual_inc', 'dti', 'open_acc',
+      'pub_rec', 'revol_bal', 'revol_util', 'total_acc', 'mort_acc', 'pub_rec_bankruptcies',
+      'term', 'grade', 'sub_grade', 'emp_length', 'home_ownership', 'purpose', 'verification_status'
+    ];
+    const BLOCKED_COLS = [
+      'out_prncp', 'out_prncp_inv', 'total_pymnt', 'total_pymnt_inv', 'total_rec_prncp',
+      'total_rec_int', 'total_rec_late_fee', 'recoveries', 'collection_recovery_fee',
+      'last_pymnt_d', 'last_pymnt_amnt', 'next_pymnt_d', 'last_credit_pull_d',
+      'debt_settlement_flag', 'debt_settlement_flag_date', 'settlement_status',
+      'settlement_date', 'settlement_amount', 'settlement_percentage', 'settlement_term',
+      'hardship_flag', 'hardship_type', 'hardship_status', 'hardship_start_date',
+      'hardship_end_date', 'payment_plan_start_date'
+    ];
+
+    let activeGrade = 'C';
+    let activeTerm = 36;
+
+    const slAmount = document.getElementById('sl-amount');
+    const slApr = document.getElementById('sl-apr');
+    const slDti = document.getElementById('sl-dti');
+    const slInc = document.getElementById('sl-inc');
+    const slUtil = document.getElementById('sl-util');
+
+    function recomputeScorecard() {
+      const amount = Number(slAmount.value);
+      const apr = Number(slApr.value);
+      const dti = Number(slDti.value);
+      const inc = Number(slInc.value);
+      const util = Number(slUtil.value);
+
+      document.getElementById('val-amount').textContent = `$${amount.toLocaleString()}`;
+      document.getElementById('val-apr').textContent = `${apr.toFixed(1)}%`;
+      document.getElementById('val-dti').textContent = `${dti.toFixed(1)}%`;
+      document.getElementById('val-inc').textContent = `$${inc.toLocaleString()}`;
+      document.getElementById('val-util').textContent = `${util}%`;
+
+      const logit =
+        -3.35 +
+        (GRADE_RISK[activeGrade] || 0) +
+        (activeTerm === 60 ? 0.38 : 0) +
+        0.075 * apr +
+        0.028 * dti +
+        0.0085 * util +
+        0.000011 * amount -
+        0.0000095 * inc;
+
+      const pd = Math.max(0.015, Math.min(0.88, 1 / (1 + Math.exp(-logit))));
+      const lgd = 0.8; // Unsecured consumer credit loss given default assumption
+      const expectedLoss = Math.round(amount * pd * lgd);
+      const annualInterest = Math.round(amount * (apr / 100));
+
+      const pdEl = document.getElementById('pd-display');
+      const stampEl = document.getElementById('decision-stamp');
+      pdEl.textContent = `${(pd * 100).toFixed(1)}%`;
+      document.getElementById('loan-summary').textContent = `Principal: $${amount.toLocaleString()}`;
+      document.getElementById('loss-summary').textContent = `Expected Loss: $${expectedLoss.toLocaleString()}`;
+      document.getElementById('yield-summary').textContent = `1Y Interest: $${annualInterest.toLocaleString()}`;
+
+      stampEl.className = 'decision-stamp mono';
+      if (pd < 0.12) {
+        pdEl.style.color = '#065F46';
+        stampEl.classList.add('stamp-approve');
+        stampEl.textContent = 'APPROVE';
+      } else if (pd <= 0.28) {
+        pdEl.style.color = '#92400E';
+        stampEl.classList.add('stamp-review');
+        stampEl.textContent = 'MANUAL REVIEW';
+      } else {
+        pdEl.style.color = '#991B1B';
+        stampEl.classList.add('stamp-decline');
+        stampEl.textContent = 'DECLINE';
+      }
+    }
+
+    document.querySelectorAll('.grade-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeGrade = btn.dataset.grade;
+        document.querySelectorAll('.grade-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        recomputeScorecard();
+      });
+    });
+
+    document.querySelectorAll('.term-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTerm = Number(btn.dataset.term);
+        document.querySelectorAll('.term-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        recomputeScorecard();
+      });
+    });
+
+    [slAmount, slApr, slDti, slInc, slUtil].forEach((el) => el.addEventListener('input', recomputeScorecard));
+
+    const chipCloud = document.getElementById('chip-cloud');
+    function renderGate(mode) {
+      const list = mode === 'safe' ? SAFE_COLS : BLOCKED_COLS;
+      const cls = mode === 'safe' ? 'safe' : 'blocked';
+      chipCloud.innerHTML = list.map((c) => `<span class="col-chip ${cls}">${c}</span>`).join('');
+      document.querySelectorAll('.gate-tab').forEach((t) => t.classList.toggle('active', t.dataset.gate === mode));
+    }
+    document.querySelectorAll('.gate-tab').forEach((tab) => {
+      tab.addEventListener('click', () => renderGate(tab.dataset.gate));
+    });
+
+    const copyCli = document.getElementById('copy-cli');
+    copyCli.addEventListener('click', () => {
+      const txt = document.getElementById('cli-text').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      copyCli.textContent = 'Copied';
+      setTimeout(() => { copyCli.textContent = 'Copy'; }, 1600);
+    });
+
+    recomputeScorecard();
+    renderGate('safe');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !window.gsap || !window.ScrollTrigger) return;
+      gsap.registerPlugin(ScrollTrigger);
+      document.querySelectorAll('.reveal').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { y: 18, opacity: 0.92 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.5,
+            ease: 'power2.out',
+            scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+          }
+        );
+      });
+    });
+  </script>
+</body>
+</html>
